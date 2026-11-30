@@ -33,6 +33,9 @@ struct ProtocolEditorView: View {
     /// hold the old one's contents; a text box committing on focus loss in that moment used to
     /// save the old protocol's contents over the new one. Saving always targets this ID instead.
     @State private var loadedProtocolID: UUID?
+    /// A store write waiting for typing to pause (see `schedulePersist`).
+    @State private var pendingPersist: DispatchWorkItem?
+    private static let typingSaveDelay: TimeInterval = 0.4
 
     private var currentProtocol: LabProtocol? {
         store.protocols.first(where: { $0.id == protocolID })
@@ -50,11 +53,22 @@ struct ProtocolEditorView: View {
         }
         .background(theme.editorBackground)
         .onAppear(perform: loadFromProtocol)
+        // Pending typing must reach the store before anything else reads it or the view goes away.
+        .onDisappear(perform: persist)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            persist()
+        }
         .onChange(of: protocolID) { _ in
+            // `persist()` writes to `loadedProtocolID` — still the protocol being left.
+            persist()
             runChecked = []
             loadFromProtocol()
         }
-        .onChange(of: store.undoTick) { _ in loadFromProtocol() }
+        .onChange(of: isViewing) { _ in persist() }
+        .onChange(of: store.undoTick) { _ in
+            cancelPendingPersist()
+            loadFromProtocol()
+        }
         .alert(
             "Couldn't export protocol",
             isPresented: Binding(
@@ -156,7 +170,7 @@ struct ProtocolEditorView: View {
                     .textFieldStyle(.plain)
                     .font(theme.displayFont(24))
                     .foregroundStyle(theme.textPrimary)
-                    .onChange(of: name) { _ in persist() }
+                    .onChange(of: name) { _ in schedulePersist() }
                 Spacer()
                 if let currentProtocol, currentProtocol.currentVersionNumber > 0 {
                     Text("v\(currentProtocol.currentVersionNumber)")
@@ -170,6 +184,7 @@ struct ProtocolEditorView: View {
 
             HStack(spacing: 10) {
                 actionButton("eye", "View") {
+                    persist()
                     isViewing = true
                 }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
@@ -188,6 +203,7 @@ struct ProtocolEditorView: View {
                 }
 
                 actionButton("calendar.badge.plus", "Schedule…") {
+                    persist()
                     store.pendingScheduleProtocolID = protocolID
                     openWindow(id: "calendar")
                 }
@@ -195,6 +211,7 @@ struct ProtocolEditorView: View {
                 Spacer()
 
                 actionButton("printer", "Print") {
+                    persist()
                     if let currentProtocol {
                         ProtocolPrinter.print(currentProtocol)
                     }
@@ -234,6 +251,7 @@ struct ProtocolEditorView: View {
             HStack {
                 Spacer()
                 Button("Save") {
+                    persist()
                     store.saveNewVersion(for: protocolID, changeNote: changeNoteDraft)
                     showingSaveVersionPopover = false
                 }
@@ -251,7 +269,7 @@ struct ProtocolEditorView: View {
             sectionHeader("Purpose", systemImage: "text.alignleft")
             TextEditor(text: Binding(
                 get: { purpose },
-                set: { purpose = $0; persist() }
+                set: { purpose = $0; schedulePersist() }
             ))
             .font(theme.bodyFont(13))
             .foregroundStyle(theme.textPrimary)
@@ -289,7 +307,7 @@ struct ProtocolEditorView: View {
                     .help("Add a buffer recipe")
             }
         }
-        .onChange(of: buffers) { _ in persist() }
+        .onChange(of: buffers) { _ in schedulePersist() }
     }
 
     private func addBuffer() {
@@ -421,7 +439,7 @@ struct ProtocolEditorView: View {
             // Same as steps: no disk writes for every row a drag passes over; the drop (or
             // `watchForDragEnd`) persists once.
             guard draggedReagentID == nil else { return }
-            persist()
+            schedulePersist()
         }
     }
 
@@ -520,7 +538,7 @@ struct ProtocolEditorView: View {
             // on every row it passes over is what made dragging feel choppy. The drop delegate
             // calls `persist()` itself exactly once when the drag actually ends.
             guard draggedStepID == nil else { return }
-            persist()
+            schedulePersist()
         }
     }
 
@@ -574,7 +592,7 @@ struct ProtocolEditorView: View {
                 let minutesPart = (manualTotalMinutes ?? 0) % 60
                 let total = hours * 60 + minutesPart
                 manualTotalMinutes = total == 0 ? nil : total
-                persist()
+                schedulePersist()
             }
         )
     }
@@ -591,7 +609,7 @@ struct ProtocolEditorView: View {
                 let hoursPart = (manualTotalMinutes ?? 0) / 60
                 let total = hoursPart * 60 + minutes
                 manualTotalMinutes = total == 0 ? nil : total
-                persist()
+                schedulePersist()
             }
         )
     }
@@ -711,7 +729,28 @@ struct ProtocolEditorView: View {
         manualTotalMinutes = currentProtocol.manualTotalMinutes
     }
 
+    /// Typing used to write to the store on every keystroke. Each write republishes the whole
+    /// store, so every open window — this editor included, with every step and buffer card —
+    /// rebuilt itself, and data.json was re-encoded and rewritten, all per character. On a long
+    /// protocol that pinned the CPU while typing. Now keystrokes only update this view's own
+    /// state, and the write happens once typing pauses. Anything that reads the protocol from
+    /// the store (View mode, print, export, versions, scheduling, switching protocols, leaving
+    /// the editor, quitting) calls `persist()` first, which flushes immediately.
+    private func schedulePersist() {
+        pendingPersist?.cancel()
+        let item = DispatchWorkItem { persist() }
+        pendingPersist = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.typingSaveDelay, execute: item)
+    }
+
+    private func cancelPendingPersist() {
+        pendingPersist?.cancel()
+        pendingPersist = nil
+    }
+
+    /// Writes the editor's fields to the store now (and drops any pending delayed write).
     private func persist() {
+        cancelPendingPersist()
         // Only ever write the fields back into the protocol they were loaded from.
         guard let loadedProtocolID,
               var updated = store.protocols.first(where: { $0.id == loadedProtocolID }) else { return }
@@ -774,6 +813,7 @@ struct ProtocolEditorView: View {
     }
 
     private func exportProtocolFile(as format: ExportFormat) {
+        persist()
         guard let currentProtocol else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [format.contentType]

@@ -275,7 +275,8 @@ enum ManualContent {
     - A **name** and how much it **makes** (e.g. "500 mL").
     - A table of **components**, each with a **stock** and a **final** concentration. Leave **Amount to add** blank and Cazzy works it out for you (C₁V₁ = C₂V₂) — e.g. 1 M stock to 50 mM final in 500 mL shows **25 mL**. It understands M, mM, µM, nM, X, %, g/L, mg/mL, µg/mL, ng/µL and U/mL; stock and final need to be in the same kind of unit. Change the "makes" volume and every amount updates. To use your own amount instead (e.g. "2.92 g" of a powder), just type it.
     - **Bring to volume with** — the solvent, e.g. "Milli-Q water". When every amount is a liquid volume, Cazzy also shows roughly how much solvent that is.
-    - **Preparation** notes — pH adjustment, filtering, autoclaving, storage.
+    - **Preparation** notes — pH adjustment, filtering, autoclaving.
+    - **Storage** — how to keep the finished buffer (temperature, light, how long it's good for). It shows with a snowflake in View mode, and on printouts and exports.
 
     Buffers are included when you print, back up to Box, save a version, or export the protocol.
 

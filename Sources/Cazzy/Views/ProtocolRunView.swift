@@ -107,6 +107,17 @@ struct ProtocolRunView: View {
                                 .foregroundStyle(theme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        if !buffer.storage.isEmpty {
+                            Label {
+                                Text("**Storage:** \(buffer.storage)")
+                            } icon: {
+                                Image(systemName: "snowflake")
+                                    .foregroundStyle(theme.accentDeep)
+                            }
+                            .font(theme.bodyFont(13))
+                            .foregroundStyle(theme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .foregroundStyle(theme.textPrimary)

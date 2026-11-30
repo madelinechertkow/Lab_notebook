@@ -36,6 +36,9 @@ extension LabProtocol {
                 if !buffer.instructions.isEmpty {
                     out += "\(buffer.instructions)\n\n"
                 }
+                if !buffer.storage.isEmpty {
+                    out += "**Storage:** \(buffer.storage)\n\n"
+                }
             }
         }
 

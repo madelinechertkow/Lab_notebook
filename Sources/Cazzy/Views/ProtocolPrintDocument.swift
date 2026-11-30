@@ -204,6 +204,11 @@ enum ProtocolPrintLayout {
                         .foregroundStyle(PrintStyle.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if !buffer.storage.isEmpty {
+                    Text("**Storage:** \(buffer.storage)")
+                        .font(.system(size: 10))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 0)
         }

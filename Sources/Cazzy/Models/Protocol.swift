@@ -128,20 +128,23 @@ struct BufferRecipe: Identifiable, Codable, Equatable {
     /// What to bring the buffer up to volume with, e.g. "Milli-Q water".
     var solvent: String = ""
     var components: [BufferComponent] = []
-    /// Free-form preparation notes: pH adjustment, filtering, autoclaving, storage.
+    /// Free-form preparation notes: pH adjustment, filtering, autoclaving.
     var instructions: String = ""
+    /// How to store the finished buffer, e.g. "4 °C, protect from light, good for 1 month".
+    var storage: String = ""
 
-    init(id: UUID = UUID(), name: String = "", finalVolume: String = "", solvent: String = "", components: [BufferComponent] = [], instructions: String = "") {
+    init(id: UUID = UUID(), name: String = "", finalVolume: String = "", solvent: String = "", components: [BufferComponent] = [], instructions: String = "", storage: String = "") {
         self.id = id
         self.name = name
         self.finalVolume = finalVolume
         self.solvent = solvent
         self.components = components
         self.instructions = instructions
+        self.storage = storage
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, finalVolume, solvent, components, instructions
+        case id, name, finalVolume, solvent, components, instructions, storage
     }
 
     init(from decoder: Decoder) throws {
@@ -152,6 +155,7 @@ struct BufferRecipe: Identifiable, Codable, Equatable {
         solvent = try container.decodeIfPresent(String.self, forKey: .solvent) ?? ""
         components = try container.decodeIfPresent([BufferComponent].self, forKey: .components) ?? []
         instructions = try container.decodeIfPresent(String.self, forKey: .instructions) ?? ""
+        storage = try container.decodeIfPresent(String.self, forKey: .storage) ?? ""
     }
 
     /// The amount to show for a component: what the user typed, else the calculated amount.

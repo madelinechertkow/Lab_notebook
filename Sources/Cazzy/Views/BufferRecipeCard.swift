@@ -71,10 +71,20 @@ struct BufferRecipeCard: View {
                 Text("Preparation")
                     .font(theme.bodyFont(11, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
-                TextField("e.g. Adjust pH to 7.4 with HCl, filter (0.22 µm), store at 4 °C", text: $buffer.instructions, axis: .vertical)
+                TextField("e.g. Adjust pH to 7.4 with HCl, filter (0.22 µm)", text: $buffer.instructions, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(theme.bodyFont(12))
                     .lineLimit(1...6)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Storage", systemImage: "snowflake")
+                    .font(theme.bodyFont(11, weight: .medium))
+                    .foregroundStyle(theme.textSecondary)
+                TextField("e.g. Store at 4 °C, protect from light, good for 1 month", text: $buffer.storage, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(theme.bodyFont(12))
+                    .lineLimit(1...4)
             }
         }
         .padding(12)
