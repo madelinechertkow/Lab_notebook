@@ -292,6 +292,26 @@ enum ManualContent {
 
     Right under the purpose, every protocol lists the notebook entries that reference it (see "Referencing a protocol" under "Notebooks & Notes"), with the entry's notebook, date, the version used, and the name you gave that use as a subtitle. A version tag turns orange and says **older** when the entry used a version that's since been superseded. Click an entry to open it **in its own window** beside the protocol, scrolled to and highlighting the spot where it references the protocol.
 
+    ## Adding optional sections — Add to Protocol
+
+    Some sections only make sense for certain protocols, so they aren't shown until you add them. Click **Add to Protocol** in the protocol editor's toolbar and pick one; sections already on this protocol are ticked. To take one off again, click the **⋯** button in that section's heading and choose **Remove Section from Protocol…**. Right now the menu offers **Standard Curves & Primers**; more options will join it over time.
+
+    ## Standard curves & primer pairs (qPCR)
+
+    For qPCR, choose **Add to Protocol → Standard Curves & Primers** (e.g. in your RT-qPCR protocol). The section has **New Primer Pair**, which makes one linked to this protocol and opens it in its own window, and **Link Existing** for one you've already made. Every primer pair also lives in **Standard Curves** in the sidebar, so one pair can be used with several protocols. Removing the section only unlinks the primer pairs from this protocol — they stay in the library with all their data.
+
+    A primer pair holds:
+
+    - **Primers** — forward, reverse, and an optional probe (5′→3′), with each one's length, GC%, and a rough Tm worked out as you type; the amplicon length and where the primers came from.
+    - **PCR setup** — chemistry, polymerase or master mix, reaction and template volumes, primer concentration, instrument, the cycling program (start from a two- or three-step template and edit it), the melt curve, and notes.
+    - **Standard curves** — every standard curve you've run with it, newest first.
+
+    To add a standard curve, click **Add Standard Curve Data…** and paste your results: one dilution per row, the amount or dilution in the first column, then each replicate's Cq. Copy the cells straight from Excel or your qPCR software, or choose a CSV/TSV file. Dilutions can be written as amounts (1, 0.1, 0.01), ratios (1:10, 1:100), or powers (1e-3, 10^-3); if you paste dilution factors (10, 100, 1000), set **First column is** to **Dilution factor**, though Cazzy usually spots this. A header row is fine, columns headed Mean or SD are skipped, and "Undetermined" counts as no Cq. You'll see the efficiency before adding it.
+
+    Cazzy fits Cq against log₁₀(quantity) using every replicate, and shows the **efficiency** (10^(−1/slope) − 1), **R²**, slope, y-intercept, and how much product multiplies per cycle, with a chart of the points and the fitted line. Efficiency between 90 and 110% with R² ≥ 0.98 shows green; otherwise you get orange warnings, including for replicates more than 0.3 cycles apart. Untick a dilution's **Use** box to leave it out of the fit — say, a top dilution showing inhibition, or one past the linear range.
+
+    In the protocol's **View** mode, each primer pair appears as a bench card with its primers, PCR setup, cycling program, and latest efficiency.
+
     ## Scheduling a protocol
 
     Click **Schedule…** in a protocol's editor to jump straight to the Calendar with a new-experiment sheet pre-filled from it.

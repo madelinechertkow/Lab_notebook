@@ -463,6 +463,12 @@ struct LabProtocol: Identifiable, Codable, Equatable {
     var versions: [ProtocolVersion] = []
     /// 0 means the protocol has never been explicitly versioned yet.
     var currentVersionNumber: Int = 0
+    /// Optional sections added from the editor's "Add to Protocol" menu (raw `ProtocolAddOn`
+    /// values; kept as strings so a section added by a newer Cazzy survives an older one).
+    /// A layout choice, not protocol content, so it isn't part of versions or exports.
+    var addOns: [String] = []
+
+    func hasAddOn(_ addOn: ProtocolAddOn) -> Bool { addOns.contains(addOn.rawValue) }
 
     init(
         id: UUID = UUID(),
@@ -493,7 +499,7 @@ struct LabProtocol: Identifiable, Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, purpose, buffers, reagents, steps, tags, manualTotalMinutes, createdAt, updatedAt, versions, currentVersionNumber
+        case id, name, purpose, buffers, reagents, steps, tags, manualTotalMinutes, createdAt, updatedAt, versions, currentVersionNumber, addOns
     }
 
     init(from decoder: Decoder) throws {
@@ -510,6 +516,7 @@ struct LabProtocol: Identifiable, Codable, Equatable {
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
         versions = try container.decodeIfPresent([ProtocolVersion].self, forKey: .versions) ?? []
         currentVersionNumber = try container.decodeIfPresent(Int.self, forKey: .currentVersionNumber) ?? 0
+        addOns = (try? container.decodeIfPresent([String].self, forKey: .addOns)) ?? []
     }
 
     var draftSnapshot: ProtocolVersionSnapshot {
@@ -553,5 +560,31 @@ struct ProtocolPackage: Codable {
         formatVersion = try container.decodeIfPresent(Int.self, forKey: .formatVersion) ?? 1
         exportedAt = try container.decodeIfPresent(Date.self, forKey: .exportedAt) ?? Date()
         protocolPayload = try container.decode(LabProtocol.self, forKey: .protocolPayload)
+    }
+}
+
+/// Optional sections a protocol can add from the editor's "Add to Protocol" menu. Add a
+/// case here (plus its section in ProtocolEditorView) to offer a new one.
+enum ProtocolAddOn: String, CaseIterable, Identifiable {
+    case standardCurves
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .standardCurves: return "Standard Curves & Primers"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .standardCurves: return "chart.line.downtrend.xyaxis"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .standardCurves: return "qPCR primer pairs: primer sequences, PCR setup, and standard curves with calculated efficiency"
+        }
     }
 }

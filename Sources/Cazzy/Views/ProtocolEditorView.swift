@@ -61,11 +61,14 @@ struct ProtocolEditorView: View {
         .onReceive(NotificationCenter.default.publisher(for: .cazzyFlushPendingEdits)) { _ in
             persist()
         }
-        .onChange(of: protocolID) { _ in
+        .onChange(of: protocolID) { newProtocolID in
             // `persist()` writes to `loadedProtocolID` — still the protocol being left.
             persist()
             runChecked = []
-            loadFromProtocol()
+            // Load by the new ID handed to this closure, never `protocolID`: the closure can
+            // still see the previous view's `protocolID`, which made the editor load the
+            // protocol you'd just left — so it always trailed a click behind.
+            loadFromProtocol(newProtocolID)
         }
         .onChange(of: isViewing) { _ in persist() }
         .onChange(of: store.undoTick) { _ in
@@ -105,6 +108,9 @@ struct ProtocolEditorView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     purposeSection
                     usageSection
+                    if let currentProtocol, store.protocolShows(.standardCurves, currentProtocol) {
+                        standardCurvesSection
+                    }
                     buffersSection
                     reagentsSection
                     stepsSection
@@ -210,6 +216,8 @@ struct ProtocolEditorView: View {
                     store.pendingScheduleProtocolID = protocolID
                     openWindow(id: "calendar")
                 }
+
+                addToProtocolMenu
 
                 Spacer()
 
@@ -385,6 +393,163 @@ struct ProtocolEditorView: View {
                     .buttonStyle(.plain)
                     .softCard(cornerRadius: 8)
                     .help("Open this entry in its own window, at the spot where it references this protocol")
+                }
+            }
+        }
+    }
+
+    // MARK: - Add to Protocol
+
+    /// Optional sections this protocol can add (see `ProtocolAddOn`). Ones already added show
+    /// a checkmark and are disabled; they're removed from the section's own header.
+    private var addToProtocolMenu: some View {
+        Menu {
+            ForEach(ProtocolAddOn.allCases) { addOn in
+                let added = currentProtocol.map { store.protocolShows(addOn, $0) } ?? false
+                Button {
+                    persist()
+                    store.addProtocolAddOn(addOn, to: protocolID)
+                } label: {
+                    Label(added ? "\(addOn.title) (added)" : addOn.title, systemImage: added ? "checkmark" : addOn.systemImage)
+                }
+                .disabled(added)
+                .help(addOn.summary)
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "plus.rectangle.on.rectangle")
+                    .font(.system(size: 11))
+                Text("Add to Protocol")
+                    .font(theme.bodyFont(11, weight: .medium))
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.visible)
+        .fixedSize()
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .foregroundStyle(theme.textPrimary)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(theme.cardBackground.opacity(0.5)))
+        .help("Add an optional section to this protocol, such as standard curves and primer pairs for qPCR")
+    }
+
+    /// Removes an optional section after confirming. For standard curves, primer pairs are
+    /// only unlinked — they stay in the Standard Curves library.
+    private func confirmRemoveAddOn(_ addOn: ProtocolAddOn) {
+        let linkedCount = store.standardCurves(linkedTo: protocolID).count
+        if linkedCount > 0 {
+            let alert = NSAlert()
+            alert.messageText = "Remove \(addOn.title) from this protocol?"
+            alert.informativeText = "The \(linkedCount) primer pair\(linkedCount == 1 ? "" : "s") here will be unlinked from this protocol but not deleted — they stay in Standard Curves in the sidebar, with all their data. You can undo this with ⌘Z."
+            alert.addButton(withTitle: "Remove Section")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        persist()
+        store.removeProtocolAddOn(addOn, from: protocolID)
+    }
+
+    // MARK: - Standard curves / primer pairs
+
+    /// Primer pairs (from the Standard Curves library) used with this protocol — for RT-qPCR,
+    /// each pair's primers, PCR setup, and standard-curve efficiency.
+    private var standardCurvesSection: some View {
+        let linked = store.standardCurves(linkedTo: protocolID)
+        let unlinked = store.standardCurves
+            .filter { !$0.linkedProtocolIDs.contains(protocolID) }
+            .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                sectionHeader("Standard Curves & Primers", systemImage: "chart.line.downtrend.xyaxis")
+                if !linked.isEmpty {
+                    Text("\(linked.count)")
+                        .font(theme.bodyFont(10, weight: .semibold))
+                        .foregroundStyle(theme.textTertiary)
+                }
+                Spacer()
+                if !unlinked.isEmpty {
+                    Menu {
+                        ForEach(unlinked) { curve in
+                            Button(curve.targetGene.isEmpty ? curve.displayName : "\(curve.displayName) — \(curve.targetGene)") {
+                                store.setStandardCurve(curve.id, linked: true, to: protocolID)
+                            }
+                        }
+                    } label: {
+                        Text("Link Existing")
+                            .font(theme.bodyFont(11, weight: .medium))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Add a primer pair from the Standard Curves library to this protocol")
+                }
+                Button {
+                    let curve = store.createStandardCurve(linkedTo: protocolID)
+                    openWindow(id: "standardCurve", value: curve.id)
+                } label: {
+                    bottomAddLabel("New Primer Pair")
+                }
+                .buttonStyle(.plain)
+                .help("Create a primer pair for this protocol, with its primers, PCR setup and standard curves")
+                Menu {
+                    Button(role: .destructive) {
+                        DispatchQueue.main.async { confirmRemoveAddOn(.standardCurves) }
+                    } label: {
+                        Label("Remove Section from Protocol…", systemImage: "minus.circle")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 13))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .foregroundStyle(theme.textTertiary)
+                .help("Section options")
+            }
+            if linked.isEmpty {
+                emptyRow("No primer pairs yet. For qPCR, add one per primer pair: its primer sequences, PCR setup, and standard curves (paste your dilutions and Cq values — the efficiency is calculated for you). They're also kept in Standard Curves in the sidebar.")
+            } else {
+                ForEach(linked) { curve in
+                    Button {
+                        openWindow(id: "standardCurve", value: curve.id)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "chart.line.downtrend.xyaxis")
+                                .font(.system(size: 11))
+                                .foregroundStyle(theme.accentDeep)
+                            Text(curve.displayName)
+                                .font(theme.bodyFont(12, weight: .medium))
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(1)
+                            if !curve.targetGene.isEmpty {
+                                Text(curve.targetGene)
+                                    .font(theme.bodyFont(11))
+                                    .foregroundStyle(theme.textTertiary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            if let fit = curve.latestRun?.fit {
+                                EfficiencyBadge(fit: fit)
+                            } else {
+                                Text(curve.runs.isEmpty ? "no standard curve yet" : "can't fit")
+                                    .font(theme.bodyFont(10))
+                                    .foregroundStyle(theme.textTertiary)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .softCard(cornerRadius: 8)
+                    .help("Open this primer pair in its own window — add standard curve data, edit primers or PCR setup")
+                    .contextMenu {
+                        Button {
+                            store.setStandardCurve(curve.id, linked: false, to: protocolID)
+                        } label: {
+                            Label("Remove from This Protocol", systemImage: "minus.circle")
+                        }
+                    }
                 }
             }
         }
@@ -721,7 +886,11 @@ struct ProtocolEditorView: View {
     // MARK: - Persistence
 
     private func loadFromProtocol() {
-        guard let currentProtocol else { return }
+        loadFromProtocol(protocolID)
+    }
+
+    private func loadFromProtocol(_ id: UUID) {
+        guard let currentProtocol = store.protocols.first(where: { $0.id == id }) else { return }
         loadedProtocolID = currentProtocol.id
         name = currentProtocol.name
         purpose = currentProtocol.purpose

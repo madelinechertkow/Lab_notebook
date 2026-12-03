@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var selectedProtocolID: UUID?
     @State private var selectedPlateMapID: UUID?
     @State private var selectedLadderID: UUID?
+    @State private var selectedCurveID: UUID?
     @State private var selectedPaperEntryID: PaperEntry.ID?
     @State private var splitViewVisibility: NavigationSplitViewVisibility = .all
     @State private var noteSearchText: String = ""
@@ -25,6 +26,9 @@ struct ContentView: View {
                     .navigationSplitViewColumnWidth(min: 260, ideal: 300)
             } else if sidebarSelection == .gelMaps {
                 GelLadderListView(selectedLadderID: $selectedLadderID)
+                    .navigationSplitViewColumnWidth(min: 260, ideal: 300)
+            } else if sidebarSelection == .standardCurves {
+                StandardCurveListView(selectedCurveID: $selectedCurveID)
                     .navigationSplitViewColumnWidth(min: 260, ideal: 300)
             } else if sidebarSelection == .paperTracker {
                 PaperTrackerView(selectedEntryID: $selectedPaperEntryID)
@@ -54,6 +58,13 @@ struct ContentView: View {
                 if let selectedLadderID, store.gelLadderPresets.contains(where: { $0.id == selectedLadderID }) {
                     GelLadderEditorView(ladderID: selectedLadderID)
                         .id(selectedLadderID)
+                } else {
+                    EmptyStateView()
+                }
+            } else if sidebarSelection == .standardCurves {
+                if let selectedCurveID, store.standardCurves.contains(where: { $0.id == selectedCurveID }) {
+                    StandardCurveEditorView(curveID: selectedCurveID)
+                        .id(selectedCurveID)
                 } else {
                     EmptyStateView()
                 }
@@ -88,6 +99,7 @@ struct ContentView: View {
             selectedProtocolID = nil
             selectedPlateMapID = nil
             selectedLadderID = nil
+            selectedCurveID = nil
             selectedPaperEntryID = nil
             splitViewVisibility = newValue == .paperTracker ? .doubleColumn : .all
         }

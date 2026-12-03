@@ -5,6 +5,7 @@ import SwiftUI
 /// only while Cazzy is open (they're a working aid, not part of the protocol).
 struct ProtocolRunView: View {
     @EnvironmentObject var theme: ThemeStore
+    @EnvironmentObject var store: NoteStore
     let protocolItem: LabProtocol
     @Binding var checked: Set<UUID>
 
@@ -16,6 +17,9 @@ struct ProtocolRunView: View {
                         .font(theme.bodyFont(15))
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if store.protocolShows(.standardCurves, protocolItem), !store.standardCurves(linkedTo: protocolItem.id).isEmpty {
+                    primerPairsSection
                 }
                 if !protocolItem.buffers.isEmpty {
                     buffersSection
@@ -45,6 +49,16 @@ struct ProtocolRunView: View {
         Label(title, systemImage: systemImage)
             .font(theme.displayFont(19))
             .foregroundStyle(theme.textPrimary)
+    }
+
+    /// Each linked primer pair's primers and PCR setup, as a bench reference.
+    private var primerPairsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading("Primer Pairs & PCR Setup", systemImage: "chart.line.downtrend.xyaxis")
+            ForEach(store.standardCurves(linkedTo: protocolItem.id)) { curve in
+                PrimerPairBenchCard(curve: curve)
+            }
+        }
     }
 
     private var buffersSection: some View {
@@ -310,5 +324,92 @@ struct ProtocolRunView: View {
         }
         .buttonStyle(.plain)
         .help(isOn ? "Mark as not done" : "Mark as done")
+    }
+}
+
+/// One primer pair in protocol View mode: primers, setup, cycling program, latest efficiency.
+private struct PrimerPairBenchCard: View {
+    @EnvironmentObject var theme: ThemeStore
+    @Environment(\.openWindow) private var openWindow
+    let curve: StandardCurve
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(curve.displayName)
+                    .font(theme.bodyFont(16, weight: .semibold))
+                    .foregroundStyle(theme.textPrimary)
+                if !curve.targetGene.isEmpty {
+                    Text(curve.targetGene)
+                        .font(theme.bodyFont(13))
+                        .foregroundStyle(theme.textSecondary)
+                }
+                Spacer()
+                if let run = curve.latestRun, let fit = run.fit {
+                    Text("Efficiency \(StandardCurveMath.format(fit.efficiencyPercent, decimals: 1))% · R² \(StandardCurveMath.format(fit.rSquared, decimals: 3)) · \(run.date.formatted(date: .abbreviated, time: .omitted))")
+                        .font(theme.bodyFont(12, weight: .medium))
+                        .foregroundStyle(fit.isAcceptable ? Color.green : Color.orange)
+                }
+                Button {
+                    openWindow(id: "standardCurve", value: curve.id)
+                } label: {
+                    Image(systemName: "arrow.up.forward.app")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(theme.textTertiary)
+                .help("Open this primer pair")
+            }
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                ForEach(rows, id: \.0) { label, value, mono in
+                    GridRow {
+                        Text(label)
+                            .font(theme.bodyFont(12))
+                            .foregroundStyle(theme.textTertiary)
+                        Text(value)
+                            .font(mono ? .system(size: 13, design: .monospaced) : theme.bodyFont(13))
+                            .foregroundStyle(theme.textPrimary)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+            let program = curve.cycling.filter { !($0.name + $0.temperature + $0.duration).trimmingCharacters(in: .whitespaces).isEmpty }
+            if !program.isEmpty {
+                Text("Cycling")
+                    .font(theme.bodyFont(12, weight: .semibold))
+                    .foregroundStyle(theme.textSecondary)
+                    .padding(.top, 2)
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 3) {
+                    ForEach(program) { step in
+                        GridRow {
+                            Text(step.name).foregroundStyle(theme.textPrimary)
+                            Text(step.temperature).foregroundStyle(theme.textPrimary)
+                            Text(step.duration).foregroundStyle(theme.textPrimary)
+                            Text(step.cycles.isEmpty || step.cycles == "1" ? "" : "× \(step.cycles)")
+                                .foregroundStyle(theme.textSecondary)
+                        }
+                        .font(theme.bodyFont(13))
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .softCard(cornerRadius: 10)
+    }
+
+    private var rows: [(String, String, Bool)] {
+        [
+            ("Forward", curve.forwardPrimer, true),
+            ("Reverse", curve.reversePrimer, true),
+            ("Probe", curve.probe, true),
+            ("Amplicon", curve.ampliconLength, false),
+            ("Chemistry", curve.chemistry, false),
+            ("Polymerase / mix", curve.polymerase, false),
+            ("Reaction", curve.reactionVolume, false),
+            ("Template", curve.templateVolume, false),
+            ("Primers", curve.primerConcentration, false),
+            ("Instrument", curve.instrument, false),
+            ("Melt curve", curve.meltCurve, false),
+            ("Notes", curve.notes, false),
+        ].filter { !$0.1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }

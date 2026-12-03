@@ -7,6 +7,7 @@ enum SidebarItem: Hashable {
     case protocols
     case plateMaps
     case gelMaps
+    case standardCurves
     case paperTracker
     case tag(String)
 }
@@ -137,6 +138,22 @@ struct SidebarView: View {
                         .foregroundStyle(theme.accent)
                 }
                 .tag(SidebarItem.gelMaps)
+
+                Label {
+                    HStack {
+                        Text("Standard Curves")
+                            .font(theme.bodyFont(13, weight: .medium))
+                            .foregroundStyle(theme.textPrimary)
+                        Spacer()
+                        Text("\(store.standardCurves.count)")
+                            .font(theme.bodyFont(11))
+                            .foregroundStyle(theme.textSecondary)
+                    }
+                } icon: {
+                    Image(systemName: "chart.line.downtrend.xyaxis")
+                        .foregroundStyle(theme.secondaryAccent)
+                }
+                .tag(SidebarItem.standardCurves)
 
                 Label {
                     HStack {

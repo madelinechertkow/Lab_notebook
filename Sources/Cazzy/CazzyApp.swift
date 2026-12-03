@@ -195,6 +195,26 @@ struct CazzyApp: App {
         .defaultSize(width: 760, height: 720)
         .handlesExternalEvents(matching: [])
 
+        // A primer pair / standard curve in its own window — opened from a protocol's
+        // "Standard Curves & Primers" section so the protocol stays on screen beside it.
+        WindowGroup("Primer Pair", id: "standardCurve", for: UUID.self) { $curveID in
+            Group {
+                if let curveID {
+                    StandardCurveEditorView(curveID: curveID)
+                        .id(curveID)
+                        .navigationTitle(store.standardCurves.first(where: { $0.id == curveID })?.displayName ?? "Primer Pair")
+                        .toolbar { ToolbarItem(placement: .primaryAction) { SaveToolbarButton() } }
+                }
+            }
+            .environmentObject(store)
+            .environmentObject(themeStore)
+            .frame(minWidth: 640, minHeight: 500)
+            .syncSystemAppearance(with: themeStore)
+            .preferredColorScheme(forcedColorScheme)
+        }
+        .defaultSize(width: 900, height: 820)
+        .handlesExternalEvents(matching: [])
+
         Settings {
             SettingsView()
                 .environmentObject(store)

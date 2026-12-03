@@ -13,6 +13,7 @@ final class NoteStore: ObservableObject {
     @Published var paperEntries: [PaperEntry] = []
     @Published var linkedFiles: [LinkedFile] = []
     @Published var archiveFolders: [ArchiveFolder] = []
+    @Published var standardCurves: [StandardCurve] = []
     @Published var labModeFilter: LabModeFilter = .all
     /// App-level preference: automatically mirror scheduled experiments to Apple Calendar.
     @Published var syncToAppleCalendar: Bool = false
@@ -168,12 +169,13 @@ final class NoteStore: ObservableObject {
         var paperEntries: [PaperEntry]
         var linkedFiles: [LinkedFile]
         var archiveFolders: [ArchiveFolder]
+        var standardCurves: [StandardCurve]
 
         enum CodingKeys: String, CodingKey {
-            case notebooks, notes, todos, protocols, scheduledExperiments, plateMapTemplates, gelLadderPresets, codeEnvironments, paperEntries, linkedFiles, archiveFolders
+            case notebooks, notes, todos, protocols, scheduledExperiments, plateMapTemplates, gelLadderPresets, codeEnvironments, paperEntries, linkedFiles, archiveFolders, standardCurves
         }
 
-        init(notebooks: [Notebook], notes: [Note], todos: [TodoItem], protocols: [LabProtocol], scheduledExperiments: [ScheduledExperiment], plateMapTemplates: [PlateMapTemplate], gelLadderPresets: [GelLadderPreset], codeEnvironments: [CodeEnvironment], paperEntries: [PaperEntry], linkedFiles: [LinkedFile], archiveFolders: [ArchiveFolder]) {
+        init(notebooks: [Notebook], notes: [Note], todos: [TodoItem], protocols: [LabProtocol], scheduledExperiments: [ScheduledExperiment], plateMapTemplates: [PlateMapTemplate], gelLadderPresets: [GelLadderPreset], codeEnvironments: [CodeEnvironment], paperEntries: [PaperEntry], linkedFiles: [LinkedFile], archiveFolders: [ArchiveFolder], standardCurves: [StandardCurve]) {
             self.notebooks = notebooks
             self.notes = notes
             self.todos = todos
@@ -185,6 +187,7 @@ final class NoteStore: ObservableObject {
             self.paperEntries = paperEntries
             self.linkedFiles = linkedFiles
             self.archiveFolders = archiveFolders
+            self.standardCurves = standardCurves
         }
 
         init(from decoder: Decoder) throws {
@@ -200,6 +203,7 @@ final class NoteStore: ObservableObject {
             paperEntries = try container.decodeIfPresent([PaperEntry].self, forKey: .paperEntries) ?? []
             linkedFiles = try container.decodeIfPresent([LinkedFile].self, forKey: .linkedFiles) ?? []
             archiveFolders = try container.decodeIfPresent([ArchiveFolder].self, forKey: .archiveFolders) ?? []
+            standardCurves = try container.decodeIfPresent([StandardCurve].self, forKey: .standardCurves) ?? []
         }
     }
 
@@ -232,6 +236,7 @@ final class NoteStore: ObservableObject {
         self.paperEntries = decoded.paperEntries
         self.linkedFiles = decoded.linkedFiles
         self.archiveFolders = decoded.archiveFolders
+        self.standardCurves = decoded.standardCurves
         self.lastSavedState = decoded
     }
 
@@ -310,7 +315,7 @@ final class NoteStore: ObservableObject {
     }
 
     private func currentState() -> SavedData {
-        SavedData(notebooks: notebooks, notes: notes, todos: todos, protocols: protocols, scheduledExperiments: scheduledExperiments, plateMapTemplates: plateMapTemplates, gelLadderPresets: gelLadderPresets, codeEnvironments: codeEnvironments, paperEntries: paperEntries, linkedFiles: linkedFiles, archiveFolders: archiveFolders)
+        SavedData(notebooks: notebooks, notes: notes, todos: todos, protocols: protocols, scheduledExperiments: scheduledExperiments, plateMapTemplates: plateMapTemplates, gelLadderPresets: gelLadderPresets, codeEnvironments: codeEnvironments, paperEntries: paperEntries, linkedFiles: linkedFiles, archiveFolders: archiveFolders, standardCurves: standardCurves)
     }
 
     private func persist(_ state: SavedData) {
@@ -359,6 +364,7 @@ final class NoteStore: ObservableObject {
         paperEntries = state.paperEntries
         linkedFiles = state.linkedFiles
         archiveFolders = state.archiveFolders
+        standardCurves = state.standardCurves
         // Break the coalescing window so the next edit gets its own undo step.
         lastUndoPushAt = nil
         persist(state)
