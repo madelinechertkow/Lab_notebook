@@ -22,6 +22,7 @@ struct NoteListView: View {
     @State private var contentTab: NotebookContentTab = .notes
     @State private var relinkTarget: LinkedFile?
     @State private var isDropTargeting: Bool = false
+    @State private var collapsedArchiveFolders: Set<UUID> = []
 
     private var notebookID: UUID? {
         if case .notebook(let id) = sidebarSelection { return id }
@@ -41,6 +42,59 @@ struct NoteListView: View {
 
     private var archivedNotes: [Note] {
         store.archivedNotes(in: notebookID, tag: selectedTag)
+    }
+
+    /// Archived notes that aren't in any (still-existing) folder.
+    private var unfiledArchivedNotes: [Note] {
+        let folderIDs = Set(store.archiveFolders.map(\.id))
+        return archivedNotes.filter { $0.archiveFolderID.map { !folderIDs.contains($0) } ?? true }
+    }
+
+    /// In "All Notes" every folder is listed, even empty ones, so there's always somewhere to
+    /// rename or delete them; inside a notebook or tag, only folders holding something here.
+    private var showsEmptyArchiveFolders: Bool {
+        notebookID == nil && selectedTag == nil && !store.archiveFolders.isEmpty
+    }
+
+    private var visibleArchiveFolders: [ArchiveFolder] {
+        let used = Set(archivedNotes.compactMap(\.archiveFolderID))
+        return store.sortedArchiveFolders().filter { showsEmptyArchiveFolders || used.contains($0.id) }
+    }
+
+    private func folderExpansion(_ id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { !collapsedArchiveFolders.contains(id) },
+            set: { expanded in
+                if expanded { collapsedArchiveFolders.remove(id) } else { collapsedArchiveFolders.insert(id) }
+            }
+        )
+    }
+
+    private func archivedRow(_ note: Note) -> some View {
+        NoteRow(note: note)
+            .tag(note.id)
+            .opacity(0.6)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .contextMenu {
+                Menu {
+                    ArchiveFolderPickerItems(current: note.archiveFolderID) { folderID in
+                        store.archiveNote(note, into: folderID)
+                    }
+                } label: {
+                    Label("Move to Folder", systemImage: "folder")
+                }
+                Button {
+                    store.unarchiveNote(note)
+                } label: {
+                    Label("Unarchive", systemImage: "arrow.uturn.backward")
+                }
+                Button(role: .destructive) {
+                    presentDeleteConfirmation(for: note, permanently: true)
+                } label: {
+                    Label("Delete Permanently…", systemImage: "trash")
+                }
+            }
     }
 
     private var titleText: String {
@@ -152,7 +206,7 @@ struct NoteListView: View {
 
     @ViewBuilder
     private var notesList: some View {
-        if notes.isEmpty && archivedNotes.isEmpty {
+        if notes.isEmpty && archivedNotes.isEmpty && !showsEmptyArchiveFolders {
             Spacer()
             VStack(spacing: 8) {
                 Image(systemName: "leaf.fill")
@@ -178,6 +232,13 @@ struct NoteListView: View {
                                 } label: {
                                     Label("Archive Note", systemImage: "archivebox")
                                 }
+                                Menu {
+                                    ArchiveFolderPickerItems(current: nil, includeNoFolder: false) { folderID in
+                                        store.archiveNote(note, into: folderID)
+                                    }
+                                } label: {
+                                    Label("Archive to Folder", systemImage: "folder")
+                                }
                                 Button(role: .destructive) {
                                     presentDeleteConfirmation(for: note, permanently: false)
                                 } label: {
@@ -191,30 +252,40 @@ struct NoteListView: View {
                     .onDelete(perform: deleteNotes)
                 }
 
-                if !archivedNotes.isEmpty {
+                if !archivedNotes.isEmpty || showsEmptyArchiveFolders {
                     Section {
-                        ForEach(archivedNotes) { note in
-                            NoteRow(note: note)
-                                .tag(note.id)
-                                .opacity(0.6)
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(Color.clear)
-                                .contextMenu {
-                                    Button {
-                                        store.unarchiveNote(note)
-                                    } label: {
-                                        Label("Unarchive", systemImage: "arrow.uturn.backward")
-                                    }
-                                    Button(role: .destructive) {
-                                        presentDeleteConfirmation(for: note, permanently: true)
-                                    } label: {
-                                        Label("Delete Permanently…", systemImage: "trash")
-                                    }
+                        ForEach(visibleArchiveFolders) { folder in
+                            let folderNotes = archivedNotes.filter { $0.archiveFolderID == folder.id }
+                            DisclosureGroup(isExpanded: folderExpansion(folder.id)) {
+                                ForEach(folderNotes) { note in
+                                    archivedRow(note)
                                 }
+                            } label: {
+                                ArchiveFolderLabel(folder: folder, count: folderNotes.count)
+                                    .contextMenu { ArchiveFolderHeaderMenu(folder: folder) }
+                            }
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                        }
+                        ForEach(unfiledArchivedNotes) { note in
+                            archivedRow(note)
                         }
                     } header: {
-                        Text("Archived")
-                            .foregroundStyle(theme.textSecondary)
+                        HStack {
+                            Text("Archived")
+                                .foregroundStyle(theme.textSecondary)
+                            Spacer()
+                            Button {
+                                guard let name = promptForArchiveFolderName(title: "New Archive Folder", confirmTitle: "Create") else { return }
+                                store.createArchiveFolder(named: name)
+                            } label: {
+                                Image(systemName: "folder.badge.plus")
+                                    .font(.system(size: 12))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(theme.accentDeep)
+                            .help("New archive folder — then right-click an archived note and choose Move to Folder")
+                        }
                     }
                 }
             }

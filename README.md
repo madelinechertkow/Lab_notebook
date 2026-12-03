@@ -40,6 +40,13 @@ an "unidentified developer" warning. Right-click → Open is how you tell macOS
 you trust it anyway; you only need to do this once. After that it opens
 normally, including from Spotlight or the Dock.
 
+**Already have Cazzy?** Quit it, drag the new **Cazzy** onto **Applications**,
+and click **Replace**. Your notes are kept: they live in
+`~/Library/Application Support/Cazzy/`, not inside the app, so replacing the
+app doesn't touch them. As an extra safety net, the first time a new version
+opens it copies `data.json` to `data-before-update-to-<version>-<date>.json`
+in that same folder. (The .dmg includes a short read-me saying the same.)
+
 ## Build & run from source
 
 ```sh
@@ -103,8 +110,8 @@ Everything lives in `~/Library/Application Support/Cazzy/`:
 - `data.json` — notebooks, entries, protocols, to-dos, scheduled experiments,
   plate map templates, gel ladder presets, code environments, the paper
   tracker and linked files, as a single JSON file. (Preferences like the theme
-  and Box folder are kept in the app's standard macOS preferences instead.) It's rewritten on every change,
-  so there's no save step.
+  and Box folder are kept in the app's standard macOS preferences instead.) It's rewritten on every change;
+  the toolbar **Save** button (⌘S) just forces that immediately and confirms it.
 - `NoteImages/` and `GelImages/` — images inserted into entries and gel maps
   (entries only store a reference to the filename).
 - `box-backup-manifest.json` — what Box backup last wrote, so only changes are

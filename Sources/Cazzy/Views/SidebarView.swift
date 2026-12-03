@@ -17,6 +17,7 @@ struct SidebarView: View {
     @Binding var selection: SidebarItem?
     @Environment(\.openWindow) private var openWindow
     @State private var showingNewNotebookPopover = false
+    @State private var collapsedArchiveFolders: Set<UUID> = []
 
     var body: some View {
         List(selection: $selection) {
@@ -181,6 +182,17 @@ struct SidebarView: View {
                         } label: {
                             Label("Archive Notebook", systemImage: "archivebox")
                         }
+                        Menu {
+                            ArchiveFolderPickerItems(current: nil, includeNoFolder: false) { folderID in
+                                if !store.archiveNotebook(notebook, into: folderID) {
+                                    presentBlockedArchiveAlert(for: notebook)
+                                } else if selection == .notebook(notebook.id) {
+                                    selection = .all
+                                }
+                            }
+                        } label: {
+                            Label("Archive to Folder", systemImage: "folder")
+                        }
                         Button(role: .destructive) {
                             presentDeleteConfirmation(for: notebook)
                         } label: {
@@ -216,34 +228,19 @@ struct SidebarView: View {
 
             if !store.archivedNotebooks().isEmpty {
                 Section {
-                    ForEach(store.archivedNotebooks()) { notebook in
-                        Label {
-                            HStack {
-                                Text(notebook.name)
-                                    .font(theme.bodyFont(13, weight: .medium))
-                                    .foregroundStyle(theme.textSecondary)
-                                Spacer()
-                                Text("\(store.notes(in: notebook.id).count)")
-                                    .font(theme.bodyFont(11))
-                                    .foregroundStyle(theme.textTertiary)
+                    ForEach(store.sortedArchiveFolders().filter { !store.archivedNotebooks(inFolder: $0.id).isEmpty }) { folder in
+                        let folderNotebooks = store.archivedNotebooks(inFolder: folder.id)
+                        DisclosureGroup(isExpanded: folderExpansion(folder.id)) {
+                            ForEach(folderNotebooks) { notebook in
+                                archivedNotebookRow(notebook)
                             }
-                        } icon: {
-                            Image(systemName: notebook.symbol)
-                                .foregroundStyle(theme.textTertiary)
+                        } label: {
+                            ArchiveFolderLabel(folder: folder, count: folderNotebooks.count)
+                                .contextMenu { ArchiveFolderHeaderMenu(folder: folder) }
                         }
-                        .tag(SidebarItem.notebook(notebook.id))
-                        .contextMenu {
-                            Button {
-                                store.unarchiveNotebook(notebook)
-                            } label: {
-                                Label("Unarchive", systemImage: "arrow.uturn.backward")
-                            }
-                            Button(role: .destructive) {
-                                presentDeleteConfirmation(for: notebook)
-                            } label: {
-                                Label("Delete Permanently…", systemImage: "trash")
-                            }
-                        }
+                    }
+                    ForEach(store.unfiledArchivedNotebooks()) { notebook in
+                        archivedNotebookRow(notebook)
                     }
                 } header: {
                     Text("Archived")
@@ -334,6 +331,52 @@ struct SidebarView: View {
         let wasSelected = selection == .notebook(notebook.id)
         store.deleteNotebook(notebook)
         if wasSelected { selection = .all }
+    }
+
+    private func folderExpansion(_ id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { !collapsedArchiveFolders.contains(id) },
+            set: { expanded in
+                if expanded { collapsedArchiveFolders.remove(id) } else { collapsedArchiveFolders.insert(id) }
+            }
+        )
+    }
+
+    private func archivedNotebookRow(_ notebook: Notebook) -> some View {
+        Label {
+            HStack {
+                Text(notebook.name)
+                    .font(theme.bodyFont(13, weight: .medium))
+                    .foregroundStyle(theme.textSecondary)
+                Spacer()
+                Text("\(store.notes(in: notebook.id).count)")
+                    .font(theme.bodyFont(11))
+                    .foregroundStyle(theme.textTertiary)
+            }
+        } icon: {
+            Image(systemName: notebook.symbol)
+                .foregroundStyle(theme.textTertiary)
+        }
+        .tag(SidebarItem.notebook(notebook.id))
+        .contextMenu {
+            Menu {
+                ArchiveFolderPickerItems(current: notebook.archiveFolderID) { folderID in
+                    store.archiveNotebook(notebook, into: folderID)
+                }
+            } label: {
+                Label("Move to Folder", systemImage: "folder")
+            }
+            Button {
+                store.unarchiveNotebook(notebook)
+            } label: {
+                Label("Unarchive", systemImage: "arrow.uturn.backward")
+            }
+            Button(role: .destructive) {
+                presentDeleteConfirmation(for: notebook)
+            } label: {
+                Label("Delete Permanently…", systemImage: "trash")
+            }
+        }
     }
 
     private func presentBlockedArchiveAlert(for notebook: Notebook) {

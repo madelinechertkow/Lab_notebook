@@ -10,9 +10,11 @@ struct Notebook: Identifiable, Codable, Equatable {
     /// Archived notebooks are hidden from the main sidebar and "All Notes",
     /// but their notes are untouched — unlike deleteNotebook, nothing is lost.
     var isArchived: Bool = false
+    /// Which archive folder an archived notebook is filed in (nil = loose in the archive).
+    var archiveFolderID: UUID? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, name, symbol, colorIndex, labMode, isArchived
+        case id, name, symbol, colorIndex, labMode, isArchived, archiveFolderID
     }
 
     init(id: UUID = UUID(), name: String, symbol: String, colorIndex: Int, labMode: LabMode?, isArchived: Bool = false) {
@@ -32,6 +34,7 @@ struct Notebook: Identifiable, Codable, Equatable {
         colorIndex = try container.decode(Int.self, forKey: .colorIndex)
         labMode = try container.decodeIfPresent(LabMode.self, forKey: .labMode)
         isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
+        archiveFolderID = try container.decodeIfPresent(UUID.self, forKey: .archiveFolderID)
     }
 
     static func defaults() -> [Notebook] {

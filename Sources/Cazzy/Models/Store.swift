@@ -12,6 +12,7 @@ final class NoteStore: ObservableObject {
     @Published var codeEnvironments: [CodeEnvironment] = []
     @Published var paperEntries: [PaperEntry] = []
     @Published var linkedFiles: [LinkedFile] = []
+    @Published var archiveFolders: [ArchiveFolder] = []
     @Published var labModeFilter: LabModeFilter = .all
     /// App-level preference: automatically mirror scheduled experiments to Apple Calendar.
     @Published var syncToAppleCalendar: Bool = false
@@ -30,6 +31,9 @@ final class NoteStore: ObservableObject {
     /// Bumped whenever undo/redo replaces the published state wholesale. Editor views that
     /// hold local @State copies (note editor, protocol editor) watch this to reload.
     @Published private(set) var undoTick = 0
+
+    /// When the Save button / ⌘S last finished, for the brief "Saved" confirmation.
+    @Published private(set) var lastManualSaveAt: Date?
 
     /// Set when an existing data.json couldn't be decoded (e.g. an app update changed the
     /// schema incompatibly). The raw file is backed up rather than discarded so nothing is
@@ -60,6 +64,7 @@ final class NoteStore: ObservableObject {
             self.labModeFilter = mode
         }
         self.syncToAppleCalendar = UserDefaults.standard.bool(forKey: "syncToAppleCalendar")
+        backUpDataIfAppWasUpdated()
         load()
         // Catch up on anything that changed while backup was off or the folder was unreachable.
         boxBackup.scheduleBackup(notes: notes, notebooks: notebooks, protocols: protocols)
@@ -99,6 +104,7 @@ final class NoteStore: ObservableObject {
     func unarchiveNotebook(_ notebook: Notebook) {
         guard let index = notebooks.firstIndex(where: { $0.id == notebook.id }) else { return }
         notebooks[index].isArchived = false
+        notebooks[index].archiveFolderID = nil
         save()
     }
 
@@ -161,12 +167,13 @@ final class NoteStore: ObservableObject {
         var codeEnvironments: [CodeEnvironment]
         var paperEntries: [PaperEntry]
         var linkedFiles: [LinkedFile]
+        var archiveFolders: [ArchiveFolder]
 
         enum CodingKeys: String, CodingKey {
-            case notebooks, notes, todos, protocols, scheduledExperiments, plateMapTemplates, gelLadderPresets, codeEnvironments, paperEntries, linkedFiles
+            case notebooks, notes, todos, protocols, scheduledExperiments, plateMapTemplates, gelLadderPresets, codeEnvironments, paperEntries, linkedFiles, archiveFolders
         }
 
-        init(notebooks: [Notebook], notes: [Note], todos: [TodoItem], protocols: [LabProtocol], scheduledExperiments: [ScheduledExperiment], plateMapTemplates: [PlateMapTemplate], gelLadderPresets: [GelLadderPreset], codeEnvironments: [CodeEnvironment], paperEntries: [PaperEntry], linkedFiles: [LinkedFile]) {
+        init(notebooks: [Notebook], notes: [Note], todos: [TodoItem], protocols: [LabProtocol], scheduledExperiments: [ScheduledExperiment], plateMapTemplates: [PlateMapTemplate], gelLadderPresets: [GelLadderPreset], codeEnvironments: [CodeEnvironment], paperEntries: [PaperEntry], linkedFiles: [LinkedFile], archiveFolders: [ArchiveFolder]) {
             self.notebooks = notebooks
             self.notes = notes
             self.todos = todos
@@ -177,6 +184,7 @@ final class NoteStore: ObservableObject {
             self.codeEnvironments = codeEnvironments
             self.paperEntries = paperEntries
             self.linkedFiles = linkedFiles
+            self.archiveFolders = archiveFolders
         }
 
         init(from decoder: Decoder) throws {
@@ -191,6 +199,7 @@ final class NoteStore: ObservableObject {
             codeEnvironments = try container.decodeIfPresent([CodeEnvironment].self, forKey: .codeEnvironments) ?? []
             paperEntries = try container.decodeIfPresent([PaperEntry].self, forKey: .paperEntries) ?? []
             linkedFiles = try container.decodeIfPresent([LinkedFile].self, forKey: .linkedFiles) ?? []
+            archiveFolders = try container.decodeIfPresent([ArchiveFolder].self, forKey: .archiveFolders) ?? []
         }
     }
 
@@ -222,7 +231,33 @@ final class NoteStore: ObservableObject {
         self.codeEnvironments = decoded.codeEnvironments
         self.paperEntries = decoded.paperEntries
         self.linkedFiles = decoded.linkedFiles
+        self.archiveFolders = decoded.archiveFolders
         self.lastSavedState = decoded
+    }
+
+    /// The first time a new version of Cazzy opens, copy data.json aside before this version
+    /// reads (and later rewrites) it — so installing an update over an old copy can never cost
+    /// any notes, even if a future change to the data format went wrong. Your data never lives
+    /// inside Cazzy.app itself, so replacing the app leaves it in place either way; this is the
+    /// extra safety net on top of that.
+    private func backUpDataIfAppWasUpdated() {
+        // Only the real app bundle; a raw dev binary has no version to compare.
+        guard CazzyDataLocation.testOverride == nil, Bundle.main.bundleURL.pathExtension == "app" else { return }
+        let key = "lastLaunchedBuild"
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = "\(version) (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        let previous = UserDefaults.standard.string(forKey: key)
+        guard previous != build else { return }
+        defer { UserDefaults.standard.set(build, forKey: key) }
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: fileURL.path) else { return }  // brand-new install
+
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let dir = fileURL.deletingLastPathComponent()
+        let backupURL = dir.appendingPathComponent("data-before-update-to-\(version)-\(formatter.string(from: Date())).json")
+        try? fm.copyItem(at: fileURL, to: backupURL)
     }
 
     private func backUpUnreadableDataFile() {
@@ -246,8 +281,36 @@ final class NoteStore: ObservableObject {
         persist(current)
     }
 
+    /// The Save button / ⌘S. Everything is already saved automatically as you work; this
+    /// makes it explicit: any editor still holding typing (the protocol editor waits for a
+    /// pause) writes it now, data.json is rewritten and checked, and Box gets a copy right
+    /// away instead of at the next 5-minute tick. Returns an error message if the write failed.
+    @discardableResult
+    func saveNow() -> String? {
+        NotificationCenter.default.post(name: .cazzyFlushPendingEdits, object: nil)
+        let state = currentState()
+        recordUndoSnapshot(before: state)
+        do {
+            let data = try JSONEncoder().encode(state)
+            try data.write(to: fileURL, options: .atomic)
+            // Read it back so "Saved" means the file on disk really holds this state.
+            let written = try Data(contentsOf: fileURL)
+            guard (try? JSONDecoder().decode(SavedData.self, from: written)) == state else {
+                return "The saved file couldn't be read back correctly."
+            }
+            lastSavedState = state
+        } catch {
+            return error.localizedDescription
+        }
+        if boxBackup.isEnabled, boxBackup.folderURL != nil {
+            boxBackup.backUpNow(notes: state.notes, notebooks: state.notebooks, protocols: state.protocols)
+        }
+        lastManualSaveAt = Date()
+        return nil
+    }
+
     private func currentState() -> SavedData {
-        SavedData(notebooks: notebooks, notes: notes, todos: todos, protocols: protocols, scheduledExperiments: scheduledExperiments, plateMapTemplates: plateMapTemplates, gelLadderPresets: gelLadderPresets, codeEnvironments: codeEnvironments, paperEntries: paperEntries, linkedFiles: linkedFiles)
+        SavedData(notebooks: notebooks, notes: notes, todos: todos, protocols: protocols, scheduledExperiments: scheduledExperiments, plateMapTemplates: plateMapTemplates, gelLadderPresets: gelLadderPresets, codeEnvironments: codeEnvironments, paperEntries: paperEntries, linkedFiles: linkedFiles, archiveFolders: archiveFolders)
     }
 
     private func persist(_ state: SavedData) {
@@ -295,6 +358,7 @@ final class NoteStore: ObservableObject {
         codeEnvironments = state.codeEnvironments
         paperEntries = state.paperEntries
         linkedFiles = state.linkedFiles
+        archiveFolders = state.archiveFolders
         // Break the coalescing window so the next edit gets its own undo step.
         lastUndoPushAt = nil
         persist(state)
@@ -402,6 +466,7 @@ final class NoteStore: ObservableObject {
     func unarchiveNote(_ note: Note) {
         guard let idx = notes.firstIndex(where: { $0.id == note.id }) else { return }
         notes[idx].isArchived = false
+        notes[idx].archiveFolderID = nil
         save()
     }
 
@@ -599,6 +664,11 @@ final class NoteStore: ObservableObject {
         ]
         save()
     }
+}
+
+extension Notification.Name {
+    /// Posted by NoteStore.saveNow(): editors holding unsaved typing write it to the store.
+    static let cazzyFlushPendingEdits = Notification.Name("CazzyFlushPendingEdits")
 }
 
 /// Where data.json lives. Normally ~/Library/Application Support/Cazzy; the CAZZY_DATA_DIR

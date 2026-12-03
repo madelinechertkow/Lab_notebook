@@ -58,6 +58,9 @@ struct ProtocolEditorView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             persist()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .cazzyFlushPendingEdits)) { _ in
+            persist()
+        }
         .onChange(of: protocolID) { _ in
             // `persist()` writes to `loadedProtocolID` — still the protocol being left.
             persist()

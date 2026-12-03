@@ -80,6 +80,9 @@ struct ContentView: View {
             }
         }
         .tint(theme.accentDeep)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { SaveToolbarButton() }
+        }
         .onChange(of: sidebarSelection) { newValue in
             selectedNoteID = nil
             selectedProtocolID = nil

@@ -22,6 +22,10 @@ STAGING="$(mktemp -d)"
 trap 'rm -rf "$STAGING"' EXIT
 cp -R Cazzy.app "$STAGING/Cazzy.app"
 ln -s /Applications "$STAGING/Applications"
+# Install/update instructions. Updating is just drag + Replace: data lives in
+# ~/Library/Application Support/Cazzy, never inside the app, so it's untouched,
+# and the app copies data.json aside the first time a new version opens.
+cp "Packaging/Already have Cazzy - read me.txt" "$STAGING/"
 
 rm -f "$DMG_NAME"
 hdiutil create -volname Cazzy -srcfolder "$STAGING" -ov -format UDZO "$DMG_NAME"

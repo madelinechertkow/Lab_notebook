@@ -133,9 +133,11 @@ struct Note: Identifiable, Codable, Equatable {
     /// Archived notes are hidden from "All Notes" and their notebook's list, but not
     /// deleted — the reversible first step before a permanent deleteNote(_:).
     var isArchived: Bool = false
+    /// Which archive folder an archived note is filed in (nil = loose in the archive).
+    var archiveFolderID: UUID? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, notebookID, title, content, tags, createdAt, updatedAt, sortIndex, executionLanguage, codeEnvironmentID, codeBlockResults, plateMapResults, gelMapResults, isArchived
+        case id, notebookID, title, content, tags, createdAt, updatedAt, sortIndex, executionLanguage, codeEnvironmentID, codeBlockResults, plateMapResults, gelMapResults, isArchived, archiveFolderID
     }
 
     init(
@@ -186,6 +188,7 @@ struct Note: Identifiable, Codable, Equatable {
         plateMapResults = try container.decodeIfPresent([String: PlateMapInstance].self, forKey: .plateMapResults) ?? [:]
         gelMapResults = try container.decodeIfPresent([String: GelMapInstance].self, forKey: .gelMapResults) ?? [:]
         isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
+        archiveFolderID = try container.decodeIfPresent(UUID.self, forKey: .archiveFolderID)
     }
 
     var wordCount: Int {

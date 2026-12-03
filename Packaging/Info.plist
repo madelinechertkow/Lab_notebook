@@ -2,69 +2,69 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleExecutable</key>
-    <string>Cazzy</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.madelinechertkow.cazzy</string>
-    <key>CFBundleName</key>
-    <string>Cazzy</string>
-    <key>CFBundleDisplayName</key>
-    <string>Cazzy</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleIconFile</key>
-    <string>Cazzy</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.3</string>
-    <key>CFBundleVersion</key>
-    <string>4</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>13.0</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSCalendarsUsageDescription</key>
-    <string>Cazzy checks when you're busy so you can plan experiments in free time slots, and can optionally add scheduled experiments to your calendar.</string>
-    <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>Cazzy checks when you're busy so you can plan experiments in free time slots, and can optionally add scheduled experiments to your calendar.</string>
-    <key>CFBundleDocumentTypes</key>
-    <array>
-        <dict>
-            <key>CFBundleTypeName</key>
-            <string>Cazzy Protocol</string>
-            <key>CFBundleTypeRole</key>
-            <string>Editor</string>
-            <key>LSHandlerRank</key>
-            <string>Owner</string>
-            <key>CFBundleTypeIconFile</key>
-            <string>Cazzy</string>
-            <key>LSItemContentTypes</key>
-            <array>
-                <string>com.madelinechertkow.cazzy.protocol</string>
-            </array>
-        </dict>
-    </array>
-    <key>UTExportedTypeDeclarations</key>
-    <array>
-        <dict>
-            <key>UTTypeIdentifier</key>
-            <string>com.madelinechertkow.cazzy.protocol</string>
-            <key>UTTypeDescription</key>
-            <string>Cazzy Protocol</string>
-            <key>UTTypeIconFile</key>
-            <string>Cazzy</string>
-            <key>UTTypeConformsTo</key>
-            <array>
-                <string>public.data</string>
-                <string>public.content</string>
-            </array>
-            <key>UTTypeTagSpecification</key>
-            <dict>
-                <key>public.filename-extension</key>
-                <array>
-                    <string>cazzyprotocol</string>
-                </array>
-            </dict>
-        </dict>
-    </array>
+	<key>CFBundleDisplayName</key>
+	<string>Cazzy</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeIconFile</key>
+			<string>Cazzy</string>
+			<key>CFBundleTypeName</key>
+			<string>Cazzy Protocol</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.madelinechertkow.cazzy.protocol</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>Cazzy</string>
+	<key>CFBundleIconFile</key>
+	<string>Cazzy</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.madelinechertkow.cazzy</string>
+	<key>CFBundleName</key>
+	<string>Cazzy</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.4</string>
+	<key>CFBundleVersion</key>
+	<string>5</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Cazzy checks when you're busy so you can plan experiments in free time slots, and can optionally add scheduled experiments to your calendar.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Cazzy checks when you're busy so you can plan experiments in free time slots, and can optionally add scheduled experiments to your calendar.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.content</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Cazzy Protocol</string>
+			<key>UTTypeIconFile</key>
+			<string>Cazzy</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.madelinechertkow.cazzy.protocol</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>cazzyprotocol</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

@@ -50,7 +50,7 @@ enum ManualContent {
 
     ## Everything autosaves
 
-    There is no save button anywhere in Cazzy. Every change — typing in a note, checking off a to-do, editing a protocol — writes to disk on your Mac immediately. If you back up to Box, **⌘S** sends your latest changes there right away (otherwise that happens every 5 minutes — see "Windows, Undo & Your Data"). If you ever want to undo something, **⌘Z** works app-wide.
+    Every change — typing in a note, checking off a to-do, editing a protocol — is saved to your Mac automatically as you work. If you want to be sure, click **Save** in the window's toolbar or press **⌘S**: it writes anything still pending right away, double-checks the file on disk, and shows **Saved ✓**. If you back up to Box, Save also sends your latest changes there immediately (otherwise that happens every 5 minutes — see "Windows, Undo & Your Data"). If you ever want to undo something, **⌘Z** works app-wide.
 
     ## Where to go next
 
@@ -72,7 +72,9 @@ enum ManualContent {
 
     ## Archiving and deleting
 
-    Right-click a note for **Archive Note** or **Delete Note…**. Archiving just hides it from the normal list (it's still there, dimmed, under an "Archived" section) — deleting is permanent, though like everything else it's covered by **⌘Z**. The same right-click options exist for whole notebooks in the sidebar; a notebook can't be archived or deleted if it's the only active one left, since new notes always need somewhere to go.
+    Right-click a note for **Archive Note** or **Delete Note…**. Archiving just hides it from the normal list (it's still there, dimmed, under an "Archived" section) — deleting is permanent, though like everything else it's covered by **⌘Z**.
+
+    To organize the archive, use **archive folders**. Right-click a note and choose **Archive to Folder** to archive it straight into a folder (or **New Folder…** to make one). Right-click a note that's already archived and choose **Move to Folder** to file it, move it to a different folder, or take it out of folders with **No Folder**. The folder-plus button next to the "Archived" heading also makes a new folder. Click a folder's arrow to collapse or expand it; right-click the folder itself to **Rename** or **Delete** it — deleting a folder never deletes what's inside, those items just go back to being loose in the archive. Archived notebooks in the sidebar work the same way, and share the same set of folders. Unarchiving something takes it out of its folder. The same right-click options exist for whole notebooks in the sidebar; a notebook can't be archived or deleted if it's the only active one left, since new notes always need somewhere to go.
 
     ## View vs. Edit
 
@@ -438,7 +440,7 @@ enum ManualContent {
 
     ## Multiple windows
 
-    The main notebook window, the To-Do list, and the Calendar are each their own separate window, openable from the sidebar (or the Calendar's own toolbar, for To-Do). You can have all three open side by side. A notebook entry can also open in a window of its own — clicking an entry in a protocol's "Used in Notebook Entries" list does this, so the protocol stays on screen beside it. Clicking the Dock icon when no window is open brings the main window back; it won't open a second one if a window is already open.
+    The main notebook window, the To-Do list, and the Calendar are each their own separate window, openable from the sidebar (or the Calendar's own toolbar, for To-Do). You can have all three open side by side. A notebook entry can also open in a window of its own — clicking an entry in a protocol's "Used in Notebook Entries" list does this, so the protocol stays on screen beside it. Clicking the Dock icon when no window is open brings the main window back; it won't open a second one if a window is already open. To open another main window on purpose — say, two entries side by side — right-click Cazzy's Dock icon and choose **New Window** (the same menu also opens the To-Do List and Calendar).
 
     ## Undo, app-wide
 
@@ -457,7 +459,7 @@ enum ManualContent {
     - One folder per notebook (created even while it's empty), with each entry saved as a Markdown file named by date and title — images you inserted go in that notebook's **images** folder.
     - A **Protocol Library** folder with each protocol as a readable document: buffers, materials, sections and steps.
 
-    Changes are copied to Box every 5 minutes, whenever you press **⌘S** (File → Back Up to Box Now), and when you quit; only what changed is rewritten. Your entries are always saved on this Mac as you type — the timer only affects the Box copy. Renaming an entry or moving it to another notebook moves its file too. Deleting something in Cazzy does **not** delete its backup, so Box keeps a lasting record. **Choose Folder…** changes where backups go; **Back Up Now** runs one immediately.
+    Changes are copied to Box every 5 minutes, whenever you click **Save** or press **⌘S**, and when you quit; only what changed is rewritten. Your entries are always saved on this Mac as you type — the timer only affects the Box copy. Renaming an entry or moving it to another notebook moves its file too. Deleting something in Cazzy does **not** delete its backup, so Box keeps a lasting record. **Choose Folder…** changes where backups go; **Back Up Now** runs one immediately.
     """
 
     static let shortcuts = """
@@ -467,7 +469,7 @@ enum ManualContent {
 
     | Shortcut | Action |
     |---|---|
-    | ⌘S | Back up to Box now (when Box backup is on) |
+    | ⌘S | Save now (and back up to Box, when Box backup is on) |
     | ⌘Z | Undo |
     | ⌘⇧Z | Redo |
     | ⌘F | Find within the open note |

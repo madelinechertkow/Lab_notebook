@@ -1,0 +1,17 @@
+INSTALLING CAZZY FOR THE FIRST TIME
+  1. Drag Cazzy onto the Applications folder in this window.
+  2. Open Applications, right-click (or Control-click) Cazzy and choose Open,
+     then click Open again. You only need to do this the first time.
+
+UPDATING A COPY YOU ALREADY HAVE (your notes are kept)
+  1. Quit Cazzy first (Cazzy menu > Quit Cazzy, or Command-Q).
+  2. Drag Cazzy onto the Applications folder in this window.
+  3. When the Mac asks whether to replace the existing Cazzy, click Replace.
+  4. Open Cazzy. If the Mac warns about an unidentified developer, right-click
+     Cazzy in Applications and choose Open, as for a first install.
+
+Your notebooks, entries, protocols and settings are NOT stored inside the app,
+so replacing the app does not touch them. They live in your user folder at
+  ~/Library/Application Support/Cazzy/
+As an extra safety net, the first time a new version opens it saves a copy of
+your data there, named "data-before-update-to-<version>-<date>.json".

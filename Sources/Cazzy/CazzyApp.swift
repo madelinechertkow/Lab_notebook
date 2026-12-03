@@ -2,6 +2,34 @@ import SwiftUI
 import AppKit
 
 final class CazzyAppDelegate: NSObject, NSApplicationDelegate {
+    /// SwiftUI's openWindow, handed over by the first window that appears (see
+    /// `.captureWindowOpener()`), so the Dock menu — plain AppKit — can open SwiftUI windows.
+    static var openWindow: OpenWindowAction?
+
+    /// Right-click (or long-press) on the Dock icon while Cazzy is running.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        let items: [(String, String)] = [("New Window", "main"), ("To-Do List", "todo"), ("Calendar", "calendar")]
+        for (title, windowID) in items {
+            let item = NSMenuItem(title: title, action: #selector(openWindowFromDock(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = windowID
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func openWindowFromDock(_ sender: NSMenuItem) {
+        guard let windowID = sender.representedObject as? String else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        if let openWindow = Self.openWindow {
+            openWindow(id: windowID)
+        } else if windowID == "main" {
+            // No SwiftUI window has appeared yet this launch: fall back to File ▸ New Window.
+            NSApp.sendAction(Selector(("newWindowForTab:")), to: nil, from: nil)
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Test-only: with a copy of the data (CAZZY_DATA_DIR) and CAZZY_RENDER_TEST_DIR set,
         // write every protocol's PDF + Markdown there and quit. Never runs on the real data.
@@ -68,6 +96,7 @@ struct CazzyApp: App {
         // The id lets the calendar window raise the main window when opening a note.
         WindowGroup(id: "main") {
             ContentView()
+                .captureWindowOpener()
                 .environmentObject(store)
                 .environmentObject(themeStore)
                 .environmentObject(shortcutStore)
@@ -96,19 +125,11 @@ struct CazzyApp: App {
                 Button("Redo") { store.redo() }
                     .keyboardShortcut("z", modifiers: [.command, .shift])
             }
-            // Box only gets a copy every 5 minutes (see BoxBackupService); ⌘S pushes the
-            // latest state there right away. Your notes are already saved locally on every
-            // keystroke either way — this is only about the Box copy.
-            CommandGroup(after: .saveItem) {
-                Button("Back Up to Box Now") {
-                    let backup = store.boxBackup
-                    guard backup.isEnabled, backup.folderURL != nil else {
-                        NSSound.beep()
-                        return
-                    }
-                    backup.backUpNow(notes: store.notes, notebooks: store.notebooks, protocols: store.protocols)
-                }
-                .keyboardShortcut("s", modifiers: .command)
+            // Everything already saves as you work; Save (⌘S) makes it explicit — flushes any
+            // typing an editor is still holding, rewrites data.json, and pushes to Box now.
+            CommandGroup(replacing: .saveItem) {
+                Button("Save") { performManualSave(store) }
+                    .keyboardShortcut("s", modifiers: .command)
             }
             // Find within the currently-open entry — routes to AppKit's own NSTextFinder on
             // whichever NSTextView is focused (see `usesFindBar` in FormattingTextEditor),
@@ -137,6 +158,7 @@ struct CazzyApp: App {
 
         WindowGroup(id: "todo") {
             TodoListView()
+                .captureWindowOpener()
                 .environmentObject(store)
                 .environmentObject(themeStore)
                 .frame(minWidth: 300, minHeight: 360)
@@ -148,6 +170,7 @@ struct CazzyApp: App {
 
         WindowGroup(id: "calendar") {
             CalendarView()
+                .captureWindowOpener()
                 .environmentObject(store)
                 .environmentObject(themeStore)
                 .environmentObject(appleCalendar)
@@ -189,6 +212,56 @@ struct CazzyApp: App {
     }
 }
 
+private struct CaptureWindowOpener: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+    func body(content: Content) -> some View {
+        content.onAppear {
+            if CazzyAppDelegate.openWindow == nil { CazzyAppDelegate.openWindow = openWindow }
+        }
+    }
+}
+
+extension View {
+    /// Lets the Dock menu open windows (see CazzyAppDelegate.applicationDockMenu).
+    func captureWindowOpener() -> some View { modifier(CaptureWindowOpener()) }
+}
+
+/// Runs NoteStore.saveNow() and tells the user if the write failed (success shows as the
+/// toolbar button's brief "Saved" state).
+@MainActor
+func performManualSave(_ store: NoteStore) {
+    guard let failure = store.saveNow() else { return }
+    let alert = NSAlert()
+    alert.messageText = "Couldn't Save"
+    alert.informativeText = "\(failure)\n\nYour last successful save is still on disk. Try again, and if it keeps failing, check that your Mac has free disk space."
+    alert.alertStyle = .warning
+    alert.runModal()
+}
+
+/// Toolbar Save button: shows "Saved ✓" for a couple of seconds after any save (button or ⌘S).
+struct SaveToolbarButton: View {
+    @EnvironmentObject var store: NoteStore
+    @State private var showingSaved = false
+    @State private var hideTask: DispatchWorkItem?
+
+    var body: some View {
+        Button {
+            performManualSave(store)
+        } label: {
+            Label(showingSaved ? "Saved" : "Save", systemImage: showingSaved ? "checkmark.circle.fill" : "square.and.arrow.down")
+                .labelStyle(.titleAndIcon)
+        }
+        .help("Save now (⌘S). Cazzy also saves automatically as you work.")
+        .onChange(of: store.lastManualSaveAt) { _ in
+            showingSaved = true
+            hideTask?.cancel()
+            let task = DispatchWorkItem { showingSaved = false }
+            hideTask = task
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: task)
+        }
+    }
+}
+
 /// Body of the pop-out entry window: the normal entry editor, opened in Preview mode.
 private struct NoteWindowContent: View {
     @EnvironmentObject var store: NoteStore
@@ -204,6 +277,7 @@ private struct NoteWindowContent: View {
             )
                 .id(target)
                 .navigationTitle(note.title.isEmpty ? "Untitled" : note.title)
+                .toolbar { ToolbarItem(placement: .primaryAction) { SaveToolbarButton() } }
         } else {
             Text("This notebook entry was deleted.")
                 .font(theme.bodyFont(14))
